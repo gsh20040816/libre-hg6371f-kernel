@@ -40,7 +40,8 @@ typedef int (*br_bcm_mcast_local_in_hook)(struct sk_buff *skb);
 
 int br_bcm_mcast_flood_forward(struct net_device *dev, struct sk_buff *skb);
 int br_bcm_mcast_bind(br_bcm_mcast_receive_hook bcm_rx_hook, 
-                      br_bcm_mcast_should_deliver_hook bcm_should_deliver_hook);
+                      br_bcm_mcast_should_deliver_hook bcm_should_deliver_hook,
+                      br_bcm_mcast_local_in_hook bcm_local_in_hook);
 
 #endif /* _BCM_BR_MCAST_H */
 #endif

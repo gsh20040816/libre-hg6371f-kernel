@@ -712,16 +712,12 @@ struct fkbuff
                 uint32_t  spdtst:1;
                 uint32_t  data_hw_recycle_capable:1;
                 uint32_t  data_hw_recycle_done:1;
-                uint32_t  svc_q_en:1; 
-                uint32_t  svc_q_id:5;   /* WAR for DHD when mark is overwitten with queue */
-                uint32_t  reserved:2;
-                uint32_t  len:20;              /* Packet length               */
+                uint32_t  reserved:4;
+                uint32_t  len:24;              /* 5.04L.04p1 ABI: 24-bit len */
             )
             LE_DECL(
-                uint32_t  len:20;
-                uint32_t  reserved:2;
-                uint32_t  svc_q_id:5;   /* WAR for DHD when mark is overwitten with queue */
-                uint32_t  svc_q_en:1;
+                uint32_t  len:24;
+                uint32_t  reserved:4;
                 uint32_t  data_hw_recycle_done:1;
                 uint32_t  data_hw_recycle_capable:1;
                 uint32_t  spdtst:1;
@@ -754,7 +750,7 @@ struct fkbuff
 
 } ____cacheline_aligned;   /* 2 cache lines wide */
 
-#define FKB_CLEAR_LEN_WORD_FLAGS(len_word) (len_word &= 0x000FFFFF)
+#define FKB_CLEAR_LEN_WORD_FLAGS(len_word) (len_word &= 0x00FFFFFF)
 
 
 /*
@@ -1531,14 +1527,7 @@ static inline uint8_t * nbuff_put(pNBuff_t pNBuff, uint32_t len)
 }
 
 extern void nbuff_free_ex(pNBuff_t pNBuff, int in_thread);
-static inline void nbuff_free(pNBuff_t pNBuff)
-{
-#if defined(CONFIG_BCM_PON)
-    nbuff_free_ex(pNBuff, 0);
-#else
-    nbuff_free_ex(pNBuff, 1);
-#endif
-}
+extern void nbuff_free(pNBuff_t pNBuff);
 
 
 /*

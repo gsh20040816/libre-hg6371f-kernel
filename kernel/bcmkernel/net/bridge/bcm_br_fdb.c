@@ -38,9 +38,7 @@ written consent.
 #include <linux/blog.h>
 #endif
 #include "br_private.h"
-#if defined(CONFIG_BLOG)
-#include <linux/bcm_br_fdbid.h>
-#endif
+/* 5.04L.04p1 ABI: no bcm_br_fdbid */
 #include "bcm_br_hooks_maclimit.h"
 #if defined(CONFIG_BCM_WLAN_MODULE)
 #include <linux/bcm_log.h>
@@ -70,7 +68,7 @@ int bcm_br_has_fdb_expired(const struct net_bridge *br,
 #if defined(CONFIG_BLOG)
 		blog_lock();
 		if (fdb->blog_fdb_key != BLOG_FDB_KEY_INVALID)
-			blog_query(QUERY_BRIDGEFDB, (void*)&fdb->fdbid, fdb->blog_fdb_key, 0, 0);
+			blog_query(QUERY_BRIDGEFDB, (void *)fdb, fdb->blog_fdb_key, 0, 0);
 		blog_unlock();
 #endif
 
@@ -85,22 +83,12 @@ int bcm_br_fdb_notify(struct net_bridge *br,
 		       bool swdev_notify)
 {
 
-	if(type == RTM_DELNEIGH)
+	if (type == RTM_DELNEIGH)
 	{
-		/* note for update you will not get a RTM_DELNEIGH, so we have to explicty
-		 * flush in bcm_br_fdb_update
-		 */
+		/* 5.04L.04p1 ABI: only notify on RTM_DELNEIGH, passing fdb pointer directly */
 #if defined(CONFIG_BLOG)
 		blog_lock();
-		blog_notify_async(DESTROY_BRIDGEFDB, (void*)&fdb->fdbid, fdb->blog_fdb_key, 0, NULL, NULL);
-		bcm_fdbid_event(BCM_FDBID_EVT_DELETE, (struct net_bridge_fdb_entry *) fdb);
-		blog_unlock();
-#endif /* CONFIG_BLOG */
-	} else if(type == RTM_NEWNEIGH) {
-#if defined(CONFIG_BLOG)
-		blog_lock();
-		blog_notify_async(DESTROY_BRIDGEFDB, (void*)&fdb->fdbid, fdb->blog_fdb_key, 0, NULL, NULL);
-		bcm_fdbid_event(BCM_FDBID_EVT_CREATE, (struct net_bridge_fdb_entry *) fdb);
+		blog_notify_async(DESTROY_BRIDGEFDB, (void *)fdb, fdb->blog_fdb_key, 0, NULL, NULL);
 		blog_unlock();
 #endif /* CONFIG_BLOG */
 	}
@@ -125,7 +113,7 @@ int bcm_br_fdb_fill_info(const struct net_bridge_fdb_entry *fdb)
 #if defined(CONFIG_BLOG)
 	blog_lock();
 	if (fdb->blog_fdb_key != BLOG_FDB_KEY_INVALID)
-		blog_query(QUERY_BRIDGEFDB, (void*)&fdb->fdbid, fdb->blog_fdb_key, 0, 0);
+		blog_query(QUERY_BRIDGEFDB, (void *)fdb, fdb->blog_fdb_key, 0, 0);
 	blog_unlock();
 #endif
 
@@ -135,7 +123,12 @@ int bcm_br_fdb_fill_info(const struct net_bridge_fdb_entry *fdb)
 int bcm_br_fdb_update(struct net_bridge_fdb_entry *fdb,struct net_bridge_port *source)
 {
 	if (unlikely(source != fdb->dst)) {
-		/*flush existing entries in accelerator */
+		/* flush existing entries in accelerator (5.04L.04p1 stock behavior) */
+#if defined(CONFIG_BLOG)
+		blog_lock();
+		blog_notify_async(DESTROY_BRIDGEFDB, (void *)fdb, fdb->blog_fdb_key, 0, NULL, NULL);
+		blog_unlock();
+#endif
 
 #if defined(CONFIG_BCM_WLAN_MODULE)
 {
@@ -166,7 +159,7 @@ int bcm_br_fdb_cleanup(struct net_bridge_fdb_entry *fdb,
 #if defined(CONFIG_BLOG)
         blog_lock();
         if (fdb->blog_fdb_key != BLOG_FDB_KEY_INVALID)
-            blog_query(QUERY_BRIDGEFDB, (void*)&fdb->fdbid, fdb->blog_fdb_key, 0, 0);
+            blog_query(QUERY_BRIDGEFDB, (void *)fdb, fdb->blog_fdb_key, 0, 0);
         blog_unlock();
 #endif
 
@@ -190,3 +183,9 @@ int bcm_br_fdb_cleanup(struct net_bridge_fdb_entry *fdb,
 
     return 0;
 }
+
+/* 5.04L.04p1 bridge FDB struct ABI assertions (verified from stock bcm_br_fdb_*) */
+_Static_assert(offsetof(struct net_bridge_fdb_entry, updated) == 0x40,
+	"5.04L.04p1 ABI mismatch: net_bridge_fdb_entry.updated != 0x40");
+_Static_assert(offsetof(struct net_bridge_fdb_entry, blog_fdb_key) == 0x48,
+	"5.04L.04p1 ABI mismatch: net_bridge_fdb_entry.blog_fdb_key != 0x48");

@@ -137,6 +137,7 @@ typedef enum
     PHY_TYPE_EXT1,
     PHY_TYPE_EXT2,
     PHY_TYPE_EXT3,
+    PHY_TYPE_FH_EXT3,
     PHY_TYPE_MPTWO,
     PHY_TYPE_SHORTFIN,
     PHY_TYPE_SHASTA,
@@ -244,7 +245,6 @@ static inline int usxgmii_m_total_ports(usxgmii_m_type_t usxgmii_m_type)
 typedef struct phy_dev_s
 {
     struct phy_drv_s *phy_drv;
-    u16 phy_id1, phy_id2, pkg_id1, pkg_id2;
     bus_drv_t *bus_drv;
     phy_mii_type_t mii_type;
     link_change_cb_t link_change_cb;
@@ -299,6 +299,7 @@ typedef struct phy_dev_s
     void *descriptor; /* For some PHY familiy workaround */
 #define PHY_NAME_LEN 32
     char name[PHY_NAME_LEN];
+    u16 phy_id1, phy_id2, pkg_id1, pkg_id2;
     phy_txfir_t txfir[4];
     int txfir_reg_speed_idx; /* The speed of TXFIR values currently set in register */
     int shared_ref_clk_mhz;
@@ -663,7 +664,6 @@ typedef struct phy_drv_s
     int (*wirespeed_set)(phy_dev_t *phy_dev, int enable);
     int (*wirespeed_get)(phy_dev_t *phy_dev, int *enable);
     int (*diag)(phy_dev_t *phy_dev, int level);
-    int (*prbs)(phy_dev_t *phy_dev, int param);
     int (*tx_cfg_get)(phy_dev_t *phy_dev, int8_t *pre, int8_t *main, int8_t *post1, int8_t *post2, int8_t *hpf);
     int (*tx_cfg_set)(phy_dev_t *phy_dev, int8_t pre, int8_t main, int8_t post1, int8_t post2, int8_t hpf);
     int (*macsec_oper)(phy_dev_t *phy_dev, void *data);
@@ -678,6 +678,7 @@ typedef struct phy_drv_s
     int (*xfi_rx_polarity_inverse_set)(phy_dev_t *phy_dev, int inverse);
     int (*shared_clock_set)(phy_dev_t *phy_dev);
     int (*phy_temp_get)(phy_dev_t *phy_dev, int16_t *temp);
+    int (*prbs)(phy_dev_t *phy_dev, int param);
 } phy_drv_t;
 
 static inline int phy_dev_shared_clock_set(phy_dev_t *phy_dev)
@@ -1269,6 +1270,7 @@ static inline int phy_dev_enable_read_status(phy_dev_t *phy_dev, int enable)
 static inline int phy_dev_read_status(phy_dev_t *phy_dev)
 {
     int ret = 0;
+    phy_speed_t old_speed = phy_dev->speed;
 
     if (!(phy_dev->flag & PHY_FLAG_INITED))
         goto Exit;
@@ -1288,15 +1290,27 @@ static inline int phy_dev_read_status(phy_dev_t *phy_dev)
         phy_dev->pause_tx &= (phy_dev->flag & PHY_FLAG_CONF_PAUSE_TX) ? 1 : 0;
     }
 
-#if defined(DSL_DEVICES)
-    /* administratively force link down if ethernet phy is not in power enable state */
-    if (phy_dev->phy_drv->phy_type != PHY_TYPE_PON &&
-        !(phy_dev->flag & PHY_FLAG_POWER_SET_ENABLED) &&
-        !(phy_dev->flag & PHY_FLAG_TO_EXTSW))
+    /* 5.04L.04p1 cascaded PHY (SGMII <-> FH_EXT3) propagation & debounced recovery */
+    if (phy_dev->cascade_prev)
     {
-        phy_dev->link = 0;
+        extern void fh_ext3_sgmii_mismatch_check(phy_dev_t *phy_dev, phy_dev_t *prev, int speed_changed);
+        phy_dev_t *prev = phy_dev->cascade_prev;
+        int is_fh_ext3 = phy_dev->phy_drv && phy_dev->phy_drv->name &&
+                         !strncmp(phy_dev->phy_drv->name, "FH_EXT3", 7);
+        int speed_changed = (old_speed != phy_dev->speed);
+
+        if (speed_changed && prev->phy_drv && prev->phy_drv->speed_set)
+        {
+            if (!is_fh_ext3 || phy_dev->speed != PHY_SPEED_UNKNOWN)
+                prev->phy_drv->speed_set(prev, phy_dev->speed, phy_dev->duplex);
+        }
+
+        if (prev->phy_drv && prev->phy_drv->read_status)
+            prev->phy_drv->read_status(prev);
+
+        if (is_fh_ext3)
+            fh_ext3_sgmii_mismatch_check(phy_dev, prev, speed_changed);
     }
-#endif
 
 Exit:
     return ret;

@@ -464,6 +464,24 @@ static const struct mtd_ooblayout_ops w25n01kv_ooblayout =
 	.free = w25n01kv_ooblayout_free,
 };
 
+static int w25n02kv_ecc_get_status(struct spinand_device *spinand, u8 status)
+{
+	u8 mbf = 0;
+	struct spi_mem_op op = SPINAND_GET_FEATURE_OP(0x30, &mbf);
+
+	switch (status & STATUS_ECC_MASK) {
+	case STATUS_ECC_NO_BITFLIPS:
+		return 0;
+	case STATUS_ECC_UNCOR_ERROR:
+		return -EBADMSG;
+	case STATUS_ECC_HAS_BITFLIPS:
+	default:
+		if (spi_mem_exec_op(spinand->spimem, &op))
+			return -EINVAL;
+		return (mbf > 0x5f) ? 8 : (mbf >> 4);
+	}
+}
+
 static const struct spinand_info winbond_spinand_AA_table[] =
 { // Winbond uses two bytes to identify the device ID, first byte after manufacturer ID is 0xAA, 0xAB or 0xAE
 	SPINAND_INFO("W25N512GV", 0x20,
@@ -482,15 +500,14 @@ static const struct spinand_info winbond_spinand_AA_table[] =
 					      &update_cache_variants),
 		     0,
 		     SPINAND_ECCINFO(&w25m02gv_ooblayout, NULL)),
-	SPINAND_INFO("W25N02GV", 0x22,
+	SPINAND_INFO("W25N02KV", 0x22,
 		     NAND_MEMORG(1, 2048, 64, 64, 2048, 1, 1, 1),
-		     NAND_ECCREQ(1, 512),
+		     NAND_ECCREQ(8, 512),
 		     SPINAND_INFO_OP_VARIANTS(&read_cache_variants,
 					      &write_cache_variants,
 					      &update_cache_variants),
 		     0,
-		     SPINAND_ECCINFO(&w25m02gv_ooblayout, NULL),
-		     SPINAND_SELECT_TARGET(select_target)),
+		     SPINAND_ECCINFO(&w25n01kv_ooblayout, w25n02kv_ecc_get_status)),
 	SPINAND_INFO("W25N04KV", 0x23,
 		     NAND_MEMORG(1, 2048, 128, 64, 4096, 1, 1, 1),
 		     NAND_ECCREQ(8, 512),

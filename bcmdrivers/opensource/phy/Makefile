@@ -1,3 +1,4 @@
+EXTRA_CFLAGS += -DCHIP_VER=RDP_GEN_61 -Wno-undef -I$(BUILD_DIR)/rdp/drivers/rdpa_gpl/include -I$(BUILD_DIR)/rdp/drivers/bdmf/framework -I$(BUILD_DIR)/rdp/drivers/bdmf/system -I$(BUILD_DIR)/rdp/drivers/bdmf/system/linux -I$(BUILD_DIR)/rdp/drivers/rdp_subsystem/xrdp -I$(BUILD_DIR)/rdp/firmware/common
 CUR_DIR := $(BRCMDRIVERS_DIR)/opensource/phy
 DRV_DIR := ../../../shared/opensource/drv
 
@@ -127,7 +128,7 @@ endif
 ifneq ($(findstring _$(strip $(BRCM_CHIP))_,_6858_6846_6856_6878_6855_6888_68880_6837_),)
     DRV_OBJS += mac_drv.o
     DRV_OBJS += bus_drv.o
-    DRV_OBJS += phy_drv.o
+    DRV_OBJS += phy_drv.o phy_drv_fh_ext3.o
     DRV_OBJS += phy_drv_mii.o
     DRV_OBJS += phy_drv_brcm.o
     DRV_OBJS += dt_access.o
@@ -679,7 +680,7 @@ ifeq ("$(CONFIG_BCM_PHY_XPHY)", "y")
 
 INSTALL_DONE = $(src)/.done_install.o
 INSTALL_PATH=$(INSTALL_DIR)/etc/fw
-INSTALL_SRC = $(addprefix $(src)/, $(PHY_FIRMWARE))
+INSTALL_SRC = $(wildcard $(addprefix $(src)/, $(PHY_FIRMWARE)))
 
 clean-files := $(notdir $(INSTALL_DONE))
 

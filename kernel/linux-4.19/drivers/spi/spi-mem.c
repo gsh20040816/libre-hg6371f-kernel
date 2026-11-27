@@ -297,7 +297,7 @@ int spi_mem_exec_op(struct spi_mem *mem, const struct spi_mem_op *op)
 	 */
 #ifdef CONFIG_BCM_KF_SPI
 	if (oops_in_progress)
-	  	tmpbuf = kzalloc(tmpbufsize, GFP_KERNEL | GFP_DMA | GFP_ATOMIC);
+	  	tmpbuf = kzalloc(tmpbufsize, GFP_ATOMIC | GFP_DMA);
 	else
 #endif
 	tmpbuf = kzalloc(tmpbufsize, GFP_KERNEL | GFP_DMA);

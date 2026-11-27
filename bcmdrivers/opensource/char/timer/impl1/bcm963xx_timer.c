@@ -161,7 +161,7 @@ static int map_hw_timer_interrupt(unsigned long interrupt_id)
 {
     printk("%s,%u: interrupt_id %ld\n", __FUNCTION__, __LINE__, interrupt_id);
 
-    if (BcmHalMapInterrupt((FN_HANDLER)ext_timer_isr, "brcm_timer", (void*)interrupt_id, interrupt_id))
+    if (BcmHalMapInterrupt((FN_HANDLER)ext_timer_isr, (void*)interrupt_id, interrupt_id))
     {
         __error("Could not BcmHalMapInterrupt: Interrupt ID %lu\n", interrupt_id);
         return -1;

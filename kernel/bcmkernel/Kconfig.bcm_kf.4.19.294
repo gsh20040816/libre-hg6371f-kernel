@@ -253,7 +253,7 @@ config BCM_KF_PFKEY_EXT
 
 config BCM_KF_ARM32_16K_STACK
 	bool
-	default y
+	default n
 
 config BCM_KF_VLA_REMOVAL_BACKPORT
 	bool

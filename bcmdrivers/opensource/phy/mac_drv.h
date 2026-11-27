@@ -198,8 +198,8 @@ typedef struct mac_drv_s
     int (*drv_init)(struct mac_drv_s *mac_drv);
     int (*loopback_set)(mac_dev_t *self, mac_loopback_t loopback_set);
     int (*loopback_get)(mac_dev_t *self, mac_loopback_t *loopback_op);
-    int (*wol_enable)(mac_dev_t *mac_dev, wol_params_t *wol_params);
     int (*dt_priv)(const dt_handle_t handle, int mac_id, void **priv);
+    int (*wol_enable)(mac_dev_t *mac_dev, wol_params_t *wol_params);
 } mac_drv_t;
 
 mac_dev_t *mac_dev_add(mac_type_t mac_type, int mac_id, void *priv);

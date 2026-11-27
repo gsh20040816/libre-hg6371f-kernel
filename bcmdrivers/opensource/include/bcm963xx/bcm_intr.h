@@ -83,7 +83,8 @@ extern void enable_brcm_irq(unsigned int irq);
 extern void disable_brcm_irq(unsigned int irq);
 #endif /* KERNEL_VERSION */
 
-extern unsigned int BcmHalMapInterrupt(FN_HANDLER isr, const char *name, void* param, unsigned int interruptId);
+/* 5.04L.04p1 ABI: 3 arguments (isr, param, interruptId) */
+extern unsigned int BcmHalMapInterrupt(FN_HANDLER isr, void* param, unsigned int interruptId);
 extern void BcmHalMapInterruptFree(void* param, unsigned int interruptId);
 extern unsigned int BcmHalMapInterruptThreaded(FN_HANDLER isr, void* param, unsigned int interruptId, irq_handler_t thread_fn);
 extern unsigned int BcmHalMapInterruptEx(FN_HANDLER isr,

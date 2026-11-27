@@ -200,17 +200,12 @@ unsigned int BcmHalMapInterruptExThreaded(FN_HANDLER pfunc, void* param,
 }
 EXPORT_SYMBOL(BcmHalMapInterruptExThreaded);
 
-unsigned int BcmHalMapInterrupt(FN_HANDLER pfunc, const char *name, void* param, unsigned int irq)
+/* 5.04L.04p1 ABI: 3-argument BcmHalMapInterrupt matching stock bdmf.ko/rdpa.ko/wl.ko */
+unsigned int BcmHalMapInterrupt(FN_HANDLER pfunc, void* param, unsigned int irq)
 {
     char devname[INTR_NAME_MAX_LENGTH];
 
-    if(name != NULL)
-        snprintf(devname, INTR_NAME_MAX_LENGTH-1, "%s", name);
-    else
-    {
-        printk(KERN_WARNING "Using generic itnerrupt name, please consider using a specific name\n");
-        sprintf(devname, "brcm_%d", irq);
-    }
+    sprintf(devname, "brcm_%d", irq);
     return BcmHalMapInterruptEx(pfunc, param, irq, devname, INTR_REARM_YES,
         INTR_AFFINITY_DEFAULT);
 }

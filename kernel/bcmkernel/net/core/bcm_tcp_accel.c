@@ -40,18 +40,20 @@ static inline struct sk_buff *bcm_find_skb_by_flowid(uint32_t flowid)
 	return NULL;
 }
 
-static inline int set_skb_fields(struct sk_buff *skb, BlogFcArgs_t *fc_args)
+static inline int set_skb_fields(struct sk_buff *skb, FkBuff_t *fkb, BlogFcArgs_t *fc_args)
 {
-	struct net_device *dev_p;
-	struct dst_entry *dst_p;
+	struct net_device *dev_p = (struct net_device *)fc_args->local_rx_dev_p;
+	struct dst_entry *dst_p = (struct dst_entry *)(uintptr_t)fkb->mark;
 
-	dev_p = bcm_get_netdev_by_id_nohold(fc_args->local_rx_devid);
-	dst_p = blog_get_dstentry_by_id(fc_args->dst_entry_id);
-	if(!dev_p || !dst_p) 
+	if (unlikely(!dev_p))
 		return -1;
 
+	if (dst_p) {
+		dst_hold(dst_p);
+		skb_dst_set(skb, dst_p);
+	}
+
 	skb->dev = dev_p;
-	skb_dst_set(skb, dst_p);
 	skb->skb_iif = dev_p->ifindex;
 	return 0;
 }
@@ -73,10 +75,11 @@ static inline void position_skb_ptrs_to_transport(struct sk_buff *skb, BlogFcArg
 static inline struct sk_buff * __bcm_tcp_prep_skb(pNBuff_t pNBuff, BlogFcArgs_t *fc_args)
 {
 	struct sk_buff *skb;
+	FkBuff_t *fkb;
 
 	if(IS_FKBUFF_PTR(pNBuff))
 	{
-		FkBuff_t *fkb = PNBUFF_2_FKBUFF(pNBuff);
+		fkb = PNBUFF_2_FKBUFF(pNBuff);
 		/* Translate the fkb to skb */
 		/* find the skb for flowid or allocate a new skb */
 		skb = bcm_find_skb_by_flowid(fkb->flowid);
@@ -96,6 +99,7 @@ static inline struct sk_buff * __bcm_tcp_prep_skb(pNBuff_t pNBuff, BlogFcArgs_t 
 	else
 	{
 		skb = PNBUFF_2_SKBUFF(pNBuff);
+		fkb = (FkBuff_t *)&skb->fkbInSkb;
 		/* Remove any debris in the socket control block
 		 * used by IPCB,IP6CB and TCP_SKB_CB
 		 * note: not needed for fkb's as entire skb is cleared in skb_xlate_dp above
@@ -103,7 +107,7 @@ static inline struct sk_buff * __bcm_tcp_prep_skb(pNBuff_t pNBuff, BlogFcArgs_t 
 		memset(skb->cb, 0, sizeof(skb->cb));
 	}
 
-	if (unlikely(set_skb_fields(skb, fc_args) != 0))
+	if (unlikely(set_skb_fields(skb, fkb, fc_args) != 0))
 		goto fail;
 	position_skb_ptrs_to_transport(skb, fc_args);
 
@@ -566,8 +570,7 @@ static void bcm_blogtcp_dev_setup(struct net_device  *dev)
 
 	bcm_netdev_ext_field_set(dev, blog_stats_flags,
 			BLOG_DEV_STAT_FLAG_INCLUDE_ALL);
-	bcm_netdev_ext_field_set(dev, dev_xmit_args, bcm_tcp_recv_args);
-	netdev_accel_tx_fkb_set(dev);
+	/* 5.04L.04p1 ABI: bcm_blogtcp_dev_setup does not set dev_xmit_args or TX_FKB */
 }
 
 void bcm_tcp_register_netdev(void)
@@ -617,28 +620,9 @@ int bcm_tcp_blog_emit(struct sk_buff *skb, struct sock *sk)
 		skb_push(skb,offset);
 		tmpdev = skb->dev;
 		skb->dev = blogtcp_local_dev;
-		skb->blog_p->local_rx_devid = bcm_netdev_ext_field_get(tmpdev, devid);
-		skb->blog_p->use_xmit_args = 1;
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5,15,0))
-		{
-			struct tcp_sock *tp = tcp_sk(sk);
-			if(tp->tcp_discard) {
-				skb->blog_p->tcp_discard = 1;
-				skb->blog_p->fro = 1;
-			}
-		}
-#endif
-
-		skb->blog_p->local_tcp = 1;
-		skb->blog_p->hw_cso = 1;
-		if (is_netdev_accel_gdx_tx(blogtcp_local_dev))
-		{
-			blog_emit_generic(skb, blogtcp_local_dev, 0, BLOG_GENPHY);
-		}
-		else
-		{
-			blog_emit(skb, blogtcp_local_dev, encap, 0, BLOG_TCP_LOCALPHY);
-		}
+		skb->blog_p->local_rx_dev_p = tmpdev;
+		skb->blog_p->dev_xmit_args = bcm_tcp_recv_args;
+		blog_emit(skb, blogtcp_local_dev, encap, 0, BLOG_TCP_LOCALPHY);
 		skb->dev = tmpdev;
 		skb_pull(skb,offset);
 	}

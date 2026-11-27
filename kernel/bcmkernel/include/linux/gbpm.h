@@ -135,6 +135,7 @@ typedef void (*gbpm_add_ref_hook_t) (void *, int);
  */
 
 /* GBPM_DECL may be undef/define, for GBPM_BIND and GBPM_USER template usage */
+/* 5.04L.04p1 ABI: exact 22 hooks (0x00..0x54) matching stock bcm_bpm.ko & rdpa.ko */
 #define GBPM_BIND()				\
    /* --- BPM BUF POOL --- */		\
    GBPM_DECL(alloc_mult_buf)		\
@@ -145,19 +146,13 @@ typedef void (*gbpm_add_ref_hook_t) (void *, int);
    GBPM_DECL(total_skb)			\
    GBPM_DECL(avail_skb)			\
    GBPM_DECL(attach_skb)			\
-   GBPM_DECL(attach_skb_no_shinfo_reset)	\
    GBPM_DECL(alloc_skb)			\
    GBPM_DECL(alloc_buf_skb_attach)		\
-   GBPM_DECL(alloc_mult_buf_skb_attach)		\
    GBPM_DECL(alloc_mult_skb)		\
    GBPM_DECL(free_skb)			\
    GBPM_DECL(free_skblist)			\
    GBPM_DECL(invalidate_dirtyp)		\
    GBPM_DECL(recycle_skb)			\
-   GBPM_DECL(attach_skb_hw_buf)			\
-   GBPM_DECL(recycle_skb_hw_buf)			\
-   GBPM_DECL(free_mult_skb_and_buf)    \
-   GBPM_DECL(is_skb_with_hw_buf)    \
    /* --- BPM pNBuff --- */		\
    GBPM_DECL(recycle_pNBuff)		\
    /* --- BPM Get Accessors --- */		\
@@ -320,7 +315,7 @@ static inline void gbpm_attach_skb(void *skbp, void *data, uint32_t datalen)
 
 static inline void gbpm_attach_skb_no_shinfo_reset(void *skbp, void *data, uint32_t datalen)
 {
-	gbpm_g.attach_skb_no_shinfo_reset(skbp, data, datalen);
+	gbpm_g.attach_skb(skbp, data, datalen);
 }
 
 
@@ -336,7 +331,7 @@ static inline void *gbpm_alloc_buf_skb_attach(uint32_t datalen)
 
 static inline void *gbpm_alloc_mult_buf_skb_attach(uint32_t num, uint32_t datalen, uint32_t prio)
 {
-	return gbpm_g.alloc_mult_buf_skb_attach(num, datalen, prio);
+	return NULL;
 }
 
 
@@ -377,23 +372,23 @@ static inline void gbpm_recycle_pNBuff(void *pNBuff, unsigned long context,
 
 static inline void gbpm_attach_skb_hw_buf(void *skbp, void *data, uint32_t datalen, uint32_t dataoffset, bool good_sharedinfo)
 {
-   gbpm_g.attach_skb_hw_buf(skbp, data, datalen, dataoffset, good_sharedinfo);
+   (void)skbp; (void)data; (void)datalen; (void)dataoffset; (void)good_sharedinfo;
 }
 
 static inline void gbpm_recycle_skb_hw_buf(void *skbp, unsigned long context,
 				    uint32_t recycle_action)
 {
-   gbpm_g.recycle_skb_hw_buf(skbp, context, recycle_action);
+   (void)skbp; (void)context; (void)recycle_action;
 }
 
 static inline void gbpm_free_mult_skb_and_buf(void *skbp, uint32_t list_len)
 {
-   gbpm_g.free_mult_skb_and_buf(skbp, list_len);
+   (void)skbp; (void)list_len;
 }
 
 static inline bool gbpm_is_skb_with_hw_buf(void *skbp)
 {
-   return gbpm_g.is_skb_with_hw_buf(skbp);
+   (void)skbp; return false;
 }
 
 /* --- BPM Get Accessors --- */

@@ -111,8 +111,13 @@ static int __init fdt_get_resource_byname(unsigned long node, const char *name, 
     *base = of_flat_dt_translate_address_idx(node, idx);
     if (*base == OF_BAD_ADDR)
     {
-        printk("Failed to translate %s base address\n", name);
-        return -ENXIO;
+        /* Fallback for 5.04L.04p1 DTBs where ubus_sys lacks a ranges property */
+        if (!fdt_get_reg_prop(node, idx, base, size))
+        {
+            printk("Failed to translate %s base address\n", name);
+            return -ENXIO;
+        }
+        return 0;
     }
 
     found = fdt_get_reg_prop(node, idx, NULL, size);
@@ -207,6 +212,7 @@ static void bcm_ubus_free_mst_node(void)
     while (ub_mst_addr_map_tbl[i].port_id != -1) {
         if (!IS_ERR_OR_NULL(ub_mst_addr_map_tbl[i].base))
             iounmap(ub_mst_addr_map_tbl[i].base);
+        i++;
     }
 }
 

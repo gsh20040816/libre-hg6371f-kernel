@@ -968,3 +968,18 @@ void __exit board_util_deinit(void)
     kerSysCleanupMonitorSocket();
     return;
 }
+
+unsigned long getMemorySize(void)
+{
+    return (unsigned long)kerSysGetSdramSize();
+}
+EXPORT_SYMBOL(getMemorySize);
+
+int fh_netlink_send_to_wifimgr(int cmd, void *data, int len)
+{
+    return 0;
+}
+EXPORT_SYMBOL(fh_netlink_send_to_wifimgr);
+
+void (*fh_igsc_mcast_snooping_event)(void *, void *, int) = NULL;
+EXPORT_SYMBOL(fh_igsc_mcast_snooping_event);

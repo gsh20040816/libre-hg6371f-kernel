@@ -561,14 +561,6 @@ struct sched_dl_entity {
 	 */
 	struct hrtimer inactive_timer;
 
-#ifdef CONFIG_RT_MUTEXES
-	/*
-	 * Priority Inheritance. When a DEADLINE scheduling entity is boosted
-	 * pi_se points to the donor, otherwise points to the dl_se it belongs
-	 * to (the original one/itself).
-	 */
-	struct sched_dl_entity *pi_se;
-#endif
 };
 
 union rcu_special {
@@ -1219,6 +1211,10 @@ struct task_struct {
 
 	/* CPU-specific state of this task: */
 	struct thread_struct		thread;
+#ifdef CONFIG_RT_MUTEXES
+	/* Moved from sched_dl_entity to preserve 4.19.235 task_struct ABI offsets */
+	struct sched_dl_entity		*dl_pi_se;
+#endif
 
 	/*
 	 * WARNING: on x86, 'thread_struct' contains a variable-sized

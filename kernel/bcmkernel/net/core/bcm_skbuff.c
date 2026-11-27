@@ -72,11 +72,11 @@ size_t skb_aligned_size(void)
 }
 EXPORT_SYMBOL(skb_aligned_size);
 
-int skb_layout_test(int head_offset, int truesize_offset, int end_offset)
+int skb_layout_test(int head_offset, int tail_offset, int end_offset)
 {
 #define SKBOFFSETOF(member)	((size_t)&((struct sk_buff*)0)->member)
 	if ((SKBOFFSETOF(head) == head_offset) &&
-	    (SKBOFFSETOF(truesize) == truesize_offset) &&
+	    (SKBOFFSETOF(tail) == tail_offset) &&
 	    (SKBOFFSETOF(end) == end_offset))
 		return 1;
 	return 0;
@@ -487,10 +487,8 @@ static inline netdev_tx_t __bcm_skb_direct_xmit_args(pNBuff_t nbuff,
 		However, not throwing an error in this case since this check is done at the
 		time of blog_emit()/fc_transmit() and the flow will not be accelerated
 		if there is such an error */
-		if (args && dev->bcm_nd_ext.dev_xmit_args)
-			ret = ((HardStartXmitArgsFuncP)dev->bcm_nd_ext.dev_xmit_args)(skb, dev, args);
-		else
-			ret = dev->netdev_ops->ndo_start_xmit(skb, dev);
+		/* 5.04L.04p1 ABI: no dev->bcm_nd_ext.dev_xmit_args */
+		ret = dev->netdev_ops->ndo_start_xmit(skb, dev);
 		if(ret == NETDEV_TX_OK) 
 			txq_trans_update(txq);
 	}
@@ -715,11 +713,9 @@ void bcm_skbuff_skb_clone(struct sk_buff *n, struct sk_buff *skb)
  */
 void skb_clone_headers_set(struct sk_buff *skb, unsigned int len)
 {
-	skb->bcm_ext.clone_fc_head = skb->data - len;
-	if (skb_cloned(skb))
-		skb->bcm_ext.clone_wr_head = skb->data - len;
-	else
-		skb->bcm_ext.clone_wr_head = NULL;
+	/* 5.04L.04p1 stock_Image 0xc07f848c is a no-op (bx lr) */
+	(void)skb;
+	(void)len;
 }
 EXPORT_SYMBOL(skb_clone_headers_set);
 

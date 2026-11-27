@@ -1119,7 +1119,7 @@ config BCM_PCI
 	select PCI_DOMAINS
 	select PCI_QUIRKS
 	select PCI_MSI
-	select PCIE_PTM
+	# select PCIE_PTM (disabled for 5.04L.04p1 pci_dev ABI)
 
 # NOTE: the select PCI_DOMAINS line will cause problems with old kernel, but removing it
 #	will cause PCI_DOMAINS to be removed from the .config file for some unknown reason...

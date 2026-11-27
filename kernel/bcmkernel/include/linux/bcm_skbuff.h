@@ -249,8 +249,10 @@ struct bcm_skb_ext {
 	uint64_t		time_stamp; /* sgs packet reception time */
 	void*			sgs_conn; /* pointing to the sgs connection tracking object */
 	struct nf_queue_entry	*q_entry; /* sgs packet queue to reinject to the stack */
-	uint32_t fc_ctxt; 
+	uint32_t fc_ctxt;
+#if IS_ENABLED(CONFIG_BCM_NF_FSMARK)
 	fsmark_conds_t      fsmark_conds;
+#endif
 };
 
 /* accessor macro */
@@ -582,6 +584,14 @@ struct sk_buff {
 	/* public: */
 
 	/* These elements must be at the end, see alloc_skb() for details.  */
+	/* 5.04L.04p1 ABI (verified from stock __build_skb & skb_put):
+	 * tail=0x160, end=0x164, head=0x168, truesize=0x16c, users=0x170 */
+#if defined(CONFIG_IMQ) || defined(CONFIG_IMQ_MODULE)
+	void			*cb_next;
+	struct nf_queue_entry   *nf_queue_entry;
+	__u8			imq_flags:IMQ_F_BITS;
+#endif
+	sk_buff_data_t		tail;
 	sk_buff_data_t		end;
 #if defined(CONFIG_BCM_KF_NBUFF)
 	unsigned char		*head;
@@ -590,23 +600,6 @@ struct sk_buff {
 				*data;
 #endif
 	unsigned int		truesize;
-/*
- * ------------------------------- CAUTION!!! ---------------------------------
- * Do NOT add a new field or modify any existing fields before this 
- * line to the beginning of the struct sk_buff. Doing so will cause 
- * struct sk_buff to be incompatible with the compiled binaries and may cause 
- * the binary only modules to crash.
- * any custom fields that need to be initilazed to zero on allocation 
- * should be added between truesize and tail
- * binary modules should access any field after truesize via function calls
- * ---------------------------------------------------------------------------
- */
-#if defined(CONFIG_IMQ) || defined(CONFIG_IMQ_MODULE)
-	void			*cb_next;
-	struct nf_queue_entry   *nf_queue_entry;
-	__u8			imq_flags:IMQ_F_BITS;
-#endif
-	sk_buff_data_t		tail;
 	refcount_t		users;
 };
 

@@ -263,8 +263,9 @@ static int parse_gpio_parameters(phy_dev_t *phy_dev, const dt_handle_t handle)
 {
     int ret = 0;
 
-    ret |= dt_gpio_request_by_name(handle, "phy-power", 0, "PHY power", &phy_dev->gpiod_phy_power, 0);
-    ret |= dt_gpio_request_by_name(handle, "phy-reset", 0, "PHY reset", &phy_dev->gpiod_phy_reset, 1);
+    /* 5.04L.04p1 ABI: phy-power=1 (enabled), phy-reset=0 (de-asserted) */
+    ret |= dt_gpio_request_by_name(handle, "phy-power", 0, "PHY power", &phy_dev->gpiod_phy_power, 1);
+    ret |= dt_gpio_request_by_name(handle, "phy-reset", 0, "PHY reset", &phy_dev->gpiod_phy_reset, 0);
     ret |= dt_gpio_request_by_name(handle, "tx-disable", 0, "TX disable", &phy_dev->gpiod_tx_disable, 1);
 
     return ret;

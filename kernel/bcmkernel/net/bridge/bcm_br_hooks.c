@@ -36,9 +36,7 @@ written consent.
 
 #include "br_private.h"
 
-#if defined(CONFIG_BLOG)
-#include <linux/bcm_br_fdbid.h>
-#endif
+/* 5.04L.04p1 ABI: no bcm_br_fdbid */
 #include "bcm_br_hooks_mcast.h"
 #include "bcm_br_hooks_local_switching.h"
 #include "bcm_br_hooks_maclimit.h"
@@ -230,7 +228,7 @@ static int __init bcm_br_hooks_init(void)
         return ret;
 
 #if defined(CONFIG_BLOG)
-    bcm_fdbid_tbl_init();
+    /* 5.04L.04p1 ABI: no bcm_fdbid_tbl_init */
 #endif
     printk(KERN_NOTICE "Bridge Broadcom hooks registered\n");
     return 0;

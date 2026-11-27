@@ -40,10 +40,13 @@ br_bcm_mcast_local_in_hook br_bcm_mcast_local_in = NULL;
 
 
 int br_bcm_mcast_bind(br_bcm_mcast_receive_hook bcm_rx_hook, 
-                      br_bcm_mcast_should_deliver_hook bcm_should_deliver_hook)
+                      br_bcm_mcast_should_deliver_hook bcm_should_deliver_hook,
+                      br_bcm_mcast_local_in_hook bcm_local_in_hook)
 {
-    br_bcm_mcast_receive = bcm_rx_hook;
-    br_bcm_mcast_should_deliver = bcm_should_deliver_hook;
+    /* 5.04L.04p1 stock_Image 0xc0807cf8 is a no-op returning 0 */
+    (void)bcm_rx_hook;
+    (void)bcm_should_deliver_hook;
+    (void)bcm_local_in_hook;
     return 0;
 }
 EXPORT_SYMBOL(br_bcm_mcast_bind);

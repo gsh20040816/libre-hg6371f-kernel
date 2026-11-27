@@ -108,20 +108,26 @@ typedef	int (*bcm_netdev_priv_info_get_cb_fn_t)(struct net_device *dev,
                                                 bcm_netdev_priv_info_out_t *info_out);
 
 struct bcm_netdev_ext {
-    uint16_t devid;
+    /* 5.04L.04p1 ABI (exact verified layout, sizeof == 128 / 0x80):
+     *   +0x00 (0x128): iff_flags
+     *   +0x04 (0x12c): path (20B)
+     *   +0x18 (0x140): blog_stats (64B)
+     *   +0x58 (0x180): blog_stats_flags
+     *   +0x5c (0x184): wlan_client_get_info (bcmmcast.ko)
+     *   +0x60 (0x188): mac_limit (28B, learning_count at 0x1a0)
+     *   +0x7c (0x1a4): bcm_netdev_cb_fn (wfd.ko, bcm_enet.ko, rdpa_mw.ko)
+     */
     unsigned int iff_flags;
     struct netdev_path path;
 #if defined(CONFIG_BLOG)
 	BlogStats_t blog_stats; /* Cummulative stats of accelerated flows */
 	unsigned int blog_stats_flags; /* Blog stats collection property for the device */
-    void *dev_xmit_args;
     wlan_client_get_info_t wlan_client_get_info; /* runner multicast acceleration hook */
 #endif /* CONFIG_BLOG */
 #if defined(CONFIG_BCM_RDPA_BRIDGE) || defined(CONFIG_BCM_RDPA_BRIDGE_MODULE)
     struct bcm_br_ext bcm_br_ext;
 #endif
     struct mac_limit mac_limit;
-    /* return 0-success, -1:failure (not supported or other error) */
     bcm_netdev_priv_info_get_cb_fn_t bcm_netdev_cb_fn;
 };
 

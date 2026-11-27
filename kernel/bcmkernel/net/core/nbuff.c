@@ -1363,6 +1363,17 @@ EXPORT_SYMBOL(fkb_xlate);
 EXPORT_SYMBOL(nbuff_align_data);
 EXPORT_SYMBOL(nbuff_flush);
 EXPORT_SYMBOL(nbuff_free_ex);
+
+void nbuff_free(pNBuff_t pNBuff)
+{
+#if defined(CONFIG_BCM_PON)
+    nbuff_free_ex(pNBuff, 0);
+#else
+    nbuff_free_ex(pNBuff, 1);
+#endif
+}
+EXPORT_SYMBOL(nbuff_free);
+
 EXPORT_SYMBOL(nbuff_flushfree);
 EXPORT_SYMBOL(nbuff_invalidatefree);
 EXPORT_SYMBOL(_fkb_clone);

@@ -50,6 +50,7 @@ written consent.
 #include <linux/notifier.h>
 #include <linux/inet.h>
 #include <net/netevent.h>
+#include <net/dst.h>
 #if defined(CONFIG_XFRM)
 #include <net/xfrm.h>
 #endif
@@ -68,7 +69,7 @@ written consent.
 #endif /* IS_ENABLED(CONFIG_NF_CONNTRACK) */
 
 #include "br_private.h"
-#include <linux/bcm_br_fdbid.h>
+/* 5.04L.04p1 ABI: no bcm_br_fdbid */
 
 #include <linux/bcm_colors.h>
 
@@ -1413,8 +1414,6 @@ const char *str_blog_skip_reason[blog_skip_reason_max] =
     BLOG_ARY_INIT(blog_skip_reason_unknown_proto_esp6)
     BLOG_ARY_INIT(blog_skip_reason_esp4_crypto_algo)
     BLOG_ARY_INIT(blog_skip_reason_esp4_spu_disabled)
-    BLOG_ARY_INIT(blog_skip_reason_esp6_crypto_algo)
-    BLOG_ARY_INIT(blog_skip_reason_esp6_spu_disabled)
     BLOG_ARY_INIT(blog_skip_reason_spudd_check_failure)
     BLOG_ARY_INIT(blog_skip_reason_dpi)
     BLOG_ARY_INIT(blog_skip_reason_sgs)
@@ -1906,10 +1905,10 @@ void blog_ct_get(Blog_t * blog_p)
 }
 EXPORT_SYMBOL(blog_ct_get);
 
-void blog_ct_put(Blog_t * blog_p, bool force)
+void blog_ct_put(Blog_t * blog_p)
 {
 #if defined(BLOG_NF_CONNTRACK)
-    if(!blog_p->nf_ct_skip_ref_dec || force )
+    if (!blog_p->nf_ct_skip_ref_dec)
     {
         int i;
         blog_nxe_t *nxe_p;
@@ -2006,7 +2005,6 @@ Blog_t * blog_get( void )
 #endif
 
     blog_clr( blog_p );     /* quickly clear the contents */
-    atomic_set(&blog_p->ref_count, 1);
 
 blog_get_return:
 
@@ -2068,7 +2066,7 @@ static inline void __blog_put( Blog_t * blog_p )
     }
 
     /* TODO need to decrement ref count for Mega flow, MAP, and FDB */
-    blog_ct_put(blog_p, false);
+    blog_ct_put(blog_p);
 
 #if defined(CONFIG_XFRM)
     if (TX_ESP(blog_p))
@@ -2087,6 +2085,7 @@ static inline void __blog_put( Blog_t * blog_p )
     }
 #endif
 
+    blog_clr(blog_p);
 #ifdef CONFIG_BCM_BLOG_KMEM_CACHE
     kmem_cache_free(blog_cache_p, blog_p);
 #else
@@ -2106,22 +2105,12 @@ static inline void __blog_put( Blog_t * blog_p )
 
 void blog_put( Blog_t * blog_p )
 {
-    if (atomic_dec_and_test(&blog_p->ref_count))
-    {
-        __blog_put(blog_p);
-    }
+    /* 5.04L.04p1 ABI: Blog_t has no ref_count; always release unconditionally */
+    __blog_put(blog_p);
 }
-/*
- *------------------------------------------------------------------------------
- * Function     : blog_hold
- * Description  : Increment ref count of blog
- * Parameters   :
- *  blog_p      : Pointer to Blog_t to be freed.
- *------------------------------------------------------------------------------
- */
 void blog_hold( Blog_t * blog_p )
 {
-    atomic_inc(&blog_p->ref_count);
+    (void)blog_p;
 }
 /*
  *------------------------------------------------------------------------------
@@ -2223,9 +2212,9 @@ void blog_print_blog_shared_info(const char *func, uint32_t line, char *dev_name
 
     if (shared_info_p)
     {
-        printk("[%s: %d] tx_dev<%s> join_id<%u> ref_count<%d> emit_count<%d> client_count<%d> "
+        printk("[%s: %d] tx_dev<%s> ref_count<%d> emit_count<%d> client_count<%d> "
                "clone_count<%d> known_exception_client_count<%d>\n", 
-            func, line, dev_name, blog_p->join_id,
+            func, line, dev_name,
             atomic_read(&shared_info_p->ref_count),
             atomic_read(&shared_info_p->emit_count),
             atomic_read(&shared_info_p->client_count),
@@ -3739,7 +3728,7 @@ void blog_link2( BlogNetEntity_t entity_type, Blog_t * blog_p,
                 struct net_bridge_fdb_entry * fdb_p 
                         = (struct net_bridge_fdb_entry *)net_p;
  
-                blog_p->fdbid[param1] = fdb_p->fdbid;
+                /* 5.04L.04p1 ABI: no blog_p->fdbid */
 
                 if ( param1 == BLOG_PARAM1_SRCFDB)
                     mac_p = (uint8_t *) &blog_p->src_mac;
@@ -3791,7 +3780,7 @@ void blog_link2( BlogNetEntity_t entity_type, Blog_t * blog_p,
                     {
                        blog_p->virt_dev_info[i].delta = (param2 - blog_p->tx.pktlen) & 0xFF;
                     }
-                    blog_p->virt_dev_info[i].adjust = (param3 & 0xFF);
+                    /* 5.04L.04p1 ABI: virt_dev_info has no adjust field */ (void)param3;
                     return;
                 }
             }
@@ -4264,52 +4253,40 @@ unsigned long blog_request( BlogRequest_t request, void * net_p,
 #endif /* defined(BLOG_NF_CONNTRACK) */
 
         case BRIDGEFDB_KEY_SET:
-        { 
-            uint16_t fdbid = *((uint16_t *) net_p);
-            struct net_bridge_fdb_entry *fdb_p;
+        {
+            /* 5.04L.04p1 ABI: net_p is struct net_bridge_fdb_entry * directly */
+            struct net_bridge_fdb_entry *fdb_p = (struct net_bridge_fdb_entry *) net_p;
 
             blog_assertr( ((param1 == BLOG_PARAM1_SRCFDB) ||
                            (param1 == BLOG_PARAM1_DSTFDB)), 0 );
 
-            if (fdbid != BCM_FDBID_NULL_ID)
-            {
-                fdb_p = bcm_fdbid_get_fdb_by_id(fdbid);
-                if (fdb_p)
-                    fdb_p->blog_fdb_key = (uint32_t) param2;
-            }
+            if (fdb_p)
+                fdb_p->blog_fdb_key = (uint32_t) param2;
 
             return 0;
         }
 
         case BRIDGEFDB_KEY_GET:
-        { 
-            uint16_t fdbid = *((uint16_t *) net_p);
-            struct net_bridge_fdb_entry *fdb_p;
+        {
+            /* 5.04L.04p1 ABI: net_p is struct net_bridge_fdb_entry * directly */
+            struct net_bridge_fdb_entry *fdb_p = (struct net_bridge_fdb_entry *) net_p;
 
             blog_assertr( ((param1 == BLOG_PARAM1_SRCFDB) ||
                            (param1 == BLOG_PARAM1_DSTFDB)), 0 );
 
-            if (fdbid != BCM_FDBID_NULL_ID)
-            {
-                fdb_p = bcm_fdbid_get_fdb_by_id(fdbid);
-                if (fdb_p)
-                    ret = fdb_p->blog_fdb_key;
-            }
+            if (fdb_p)
+                ret = fdb_p->blog_fdb_key;
 
             break;
         }
 
         case BRIDGEFDB_TIME_SET:
         {
-            uint16_t fdbid = *((uint16_t *) net_p);
-            struct net_bridge_fdb_entry *fdb_p;
+            /* 5.04L.04p1 ABI: net_p is struct net_bridge_fdb_entry * directly */
+            struct net_bridge_fdb_entry *fdb_p = (struct net_bridge_fdb_entry *) net_p;
 
-            if (fdbid != BCM_FDBID_NULL_ID)
-            {
-                fdb_p = bcm_fdbid_get_fdb_by_id(fdbid);
-                if (fdb_p)
-                    fdb_p->updated = param2;
-            }
+            if (fdb_p)
+                fdb_p->updated = param2;
 
             return 0;
         }
@@ -4344,8 +4321,8 @@ unsigned long blog_request( BlogRequest_t request, void * net_p,
 
         case LINK_XMIT_FN_ARGS:
         {
-            struct net_device * dev_p = (struct net_device *)net_p;
-            ret = (unsigned long)bcm_netdev_ext_field_get(dev_p, dev_xmit_args);
+            /* 5.04L.04p1 ABI: struct bcm_netdev_ext has no dev_xmit_args field */
+            ret = 0;
             break;
         }
 
@@ -4424,28 +4401,20 @@ unsigned long blog_request( BlogRequest_t request, void * net_p,
             struct sk_buff *skb_p = (struct sk_buff *)param1;
             struct dst_entry *dst_p;
 
-            blog_assertr( (skb_p != (void *)NULL), 0 );
-
-            blog_p->dst_entry_id = 0;
+            blog_p->dst_entry = NULL;
             dst_p = skb_dst(skb_p);
-            if (dst_p && dst_hold_safe(dst_p))
+            if (dst_p)
             {
-                if(blog_get_dstentry_id(dst_p, &blog_p->dst_entry_id) != 0)
-                    ret = BLOG_ERROR;
-                dst_release(dst_p);
+                dst_hold(dst_p);
+                blog_p->dst_entry = dst_p;
             }
-            break;
+            return 0;
         }
 
         case SKB_DST_ENTRY_RELEASE:
         {
-            Blog_t *blog_p = (Blog_t *)net_p;
-            if(blog_p->dst_entry_id)
-            {
-                blog_put_dstentry_id(blog_p->dst_entry_id);
-                blog_p->dst_entry_id = 0;
-            }
-            break;
+            dst_release((struct dst_entry *)net_p);
+            return 0;
         }
 
         case FLOW_EVENT_ACTIVATE:
@@ -5656,7 +5625,7 @@ BlogAction_t _blog_finit( struct fkbuff * fkb_p, void * dev_p,
 
     fc_args->h_proto = encap;
     fc_args->key_match = blogHash.match;
-    fc_args->local_rx_devid = 0;
+    fc_args->local_rx_dev_p = NULL;
 
     action = rx_hook( fkb_p, (void *)dev_p, fc_args);
     
@@ -5714,11 +5683,7 @@ BlogAction_t _blog_sinit( struct sk_buff * skb_p, void * dev_p,
     fkb_p->flags = _set_in_skb_tag_(0); /* clear and set in_skb tag */
     FKB_CLEAR_LEN_WORD_FLAGS(fkb_p->len_word); /*clears bits 31-20 of skb->len */
 
-    {
-        int hdrm = skb_writable_headroom( skb_p );
-        fc_args->is_skb = 1;
-        fc_args->hdrm = (hdrm <= 0) ? 0 : (hdrm > FCARG_HDRM_MAX ? FCARG_HDRM_MAX : hdrm);
-    }
+    /* 5.04L.04p1 28-byte BlogFcArgs_t has no is_skb/hdrm fields */
     
     action = blog_finit( fkb_p, dev_p, encap, channel, phyHdr, fc_args );
 
@@ -5872,8 +5837,7 @@ int blog_sinit_generic(struct sk_buff *skb, int *ret)
 BlogActivateKey_t *blog_activate( Blog_t * blog_p, BlogTraffic_t traffic )
 {
     BlogActivateKey_t *key_p = NULL;
-    bool force_ct_put = false;
-    
+
     if ( blog_p == BLOG_NULL ||
          traffic >= BlogTraffic_MAX )
     {
@@ -5891,20 +5855,11 @@ BlogActivateKey_t *blog_activate( Blog_t * blog_p, BlogTraffic_t traffic )
 
     blog_lock();
     key_p = blog_sc_hook_g( blog_p, traffic );
-    if(key_p && !blog_p->nf_ct_skip_ref_dec )
-    { 
-        blog_p->nf_ct_skip_ref_dec=1;
-        force_ct_put = true;
-        blog_hold(blog_p);
-    }
     blog_unlock();
 
-    /* on sucess blog_p is transferred to flow, decrement refcnt's of ct's */
-    if(force_ct_put)
-    {
-        blog_ct_put(blog_p, true);
-        blog_put(blog_p);
-    }
+    /* 5.04L.04p1 ABI: on success blog_p is transferred to flow, decrement ct refcnts */
+    if (key_p && !blog_p->nf_ct_skip_ref_dec)
+        blog_ct_put(blog_p);
     
 
 bypass:
@@ -6578,7 +6533,7 @@ void blog_virtdev_dump( Blog_t * blog_p )
     {
         dev_p = (struct net_device *) blog_p->virt_dev_info[i].dev_p;
         delta = blog_p->virt_dev_info[i].delta;
-        adjust = blog_p->virt_dev_info[i].adjust;
+        adjust = 0;
 
         dev_dir = DEV_DIR(dev_p);
         dev_p = DEVP_DETACH_DIR( dev_p );
@@ -6720,18 +6675,11 @@ void blog_fdb_dump(Blog_t *blog_p)
     struct net_bridge_fdb_entry *dst_fdb_p = NULL;
 
     /* For learnt flows bridge FDB pointer is stored in NPE */
-    if (blog_p->fdbid[0] != BCM_FDBID_NULL_ID)
-        src_fdb_p = bcm_fdbid_get_fdb_by_id(blog_p->fdbid[0]);
-
-    if (blog_p->fdbid[1] != BCM_FDBID_NULL_ID)
-        dst_fdb_p = bcm_fdbid_get_fdb_by_id(blog_p->fdbid[1]);
-
-    printk("\tfdb_src<%px> fdbid<%04x> key[0x%08x] fdb_dst<%px> fdbid<%04x> key[0x%08x]\n",
-            src_fdb_p, src_fdb_p ? src_fdb_p->fdbid : 0, src_fdb_p ? src_fdb_p->blog_fdb_key : 0,
-            dst_fdb_p, dst_fdb_p ? dst_fdb_p->fdbid : 0, dst_fdb_p ? dst_fdb_p->blog_fdb_key : 0);
-
-    printk("\tfdbid src<%04x> dst<%04x>\n",
-            blog_p->fdbid[0], blog_p->fdbid[1]);
+    src_fdb_p = (struct net_bridge_fdb_entry *)blog_p->fdb[0];
+    dst_fdb_p = (struct net_bridge_fdb_entry *)blog_p->fdb[1];
+    printk("\tfdb_src<%px> key[0x%08x] fdb_dst<%px> key[0x%08x]\n",
+            src_fdb_p, src_fdb_p ? src_fdb_p->blog_fdb_key : 0,
+            dst_fdb_p, dst_fdb_p ? dst_fdb_p->blog_fdb_key : 0);
 
     printk( "\tMAC src<%pM> dst<%pM>\n", 
             blog_p->src_mac.u8, blog_p->dst_mac.u8 ); 
@@ -6824,8 +6772,7 @@ static void blog_group_shared_info_dump(Blog_t *blog_p)
     {
         if (shared_info_p)
         {
-            pr_cont("  join_id<%u> ref_count<%d> emit_count<%d> client_count<%d> clone_count<%d>\n", 
-                blog_p->join_id,
+            pr_cont("  ref_count<%d> emit_count<%d> client_count<%d> clone_count<%d>\n", 
                 atomic_read(&shared_info_p->ref_count),
                 atomic_read(&shared_info_p->emit_count),
                 atomic_read(&shared_info_p->client_count),
@@ -6856,28 +6803,24 @@ void blog_dump( Blog_t * blog_p )
 
     blog_assertv( (_IS_BPTR_(blog_p)) );
 
-    printk( "\nBLOG <%px> owner<%px> flags<0x%08x> flags2<0x%08x> flags3<0x%08x> tos_mode<%u:%u> fwd_and_trap<%u>\n"
-            "\tL1 channel<%u> phyLen<%u> phy<%u> <%s> match<0x%08x> esp_over_udp_spi<0x%08x>\n"
+    printk( "\nBLOG <%px> owner<%px> flags<0x%08x> flags2<0x%08x> tos_mode<%u:%u> fwd_and_trap<%u>\n"
+            "\tL1 channel<%u> phyLen<%u> phy<%u> <%s> match<0x%08x>\n"
             "\thash<0x%08x> prot<%u> wl<0x%08x> wlinfo<0x%04x> client_type<%u> client_id<%u>\n"
-            "\tprio<0x%08x> mark<0x%08x> mtu_adj<%d> tuple_offset<%u>\n"
-            "\trx_max_pktlen_fcs<%u> rx_max_pktlen<%u> tx_max_pktlen<%u> rx_max_pktlen_new<%u> rx_max_pktlen_old<%u>\n"
+            "\tprio<0x%08x> mark<0x%08x> tx_max_pktlen<%u> tuple_offset<%u>\n"
             "\thdr_count<%u> eth_type<0x%04x> ct_count<%u>\n"
             "\tvtag_num<%u> vtag[0]<0x%08x> vtag[1]<0x%08x> vtag_tx_num<%u>\n"
             "\touter_vtag_num<%u> outer_vtag[0]<0x%08x> outer_vtag[1]<0x%08x>\n"
             "\tucast_vtag_num<%d> ucast_vtag<0x%08x>\n",
-            blog_p, blog_p->skb_p, blog_p->flags, blog_p->flags2, blog_p->flags3,
-            (int)blog_p->tos_mode_us, (int)blog_p->tos_mode_ds, 
+            blog_p, blog_p->skb_p, blog_p->flags, blog_p->flags2,
+            (int)blog_p->tos_mode_us, (int)blog_p->tos_mode_ds,
             blog_p->fwd_and_trap,
             blog_p->key.l1_tuple.channel,
             rfc2684HdrLength[blog_p->key.l1_tuple.phyLen],
             blog_p->key.l1_tuple.phy,
             strBlogPhy[blog_p->key.l1_tuple.phyType], blog_p->key.match,
-            ntohl(blog_p->esp_over_udp_spi),
             blog_p->hash, blog_p->key.protocol, blog_p->wl, blog_p->wlinfo,
             blog_p->client_type, blog_p->client_id,
-            blog_p->priority, (uint32_t)blog_p->mark, blog_p->mtu_adj, blog_p->tuple_offset,
-            blog_p->rx_max_pktlen_fcs, blog_p->rx_max_pktlen, blog_p->tx_max_pktlen,
-            blog_p->rx_max_pktlen_new, blog_p->rx_max_pktlen_old,
+            blog_p->priority, (uint32_t)blog_p->mark, blog_p->tx_max_pktlen, blog_p->tuple_offset,
             blog_p->hdr_count, ntohs(blog_p->eth_type), blog_p->ct_count,
             blog_p->vtag_num, ntohl(blog_p->vtag[0]), ntohl(blog_p->vtag[1]), blog_p->vtag_tx_num,
             blog_p->outer_vtag_num, ntohl(blog_p->outer_vtag[0]), ntohl(blog_p->outer_vtag[1]),
@@ -7003,8 +6946,7 @@ void blog_dump( Blog_t * blog_p )
     if ( blog_p->tx.info.bmap.ESP )
         blog_esp_tx_dump( blog_p );
 
-    if ( blog_p->svtag )
-        printk("  SVTag: 0x%08X\n", ntohl(blog_p->svtag));
+    /* 5.04L.04p1 ABI: no blog_p->svtag */
 
     blog_phydev_dump( blog_p );
     blog_virtdev_dump( blog_p );
@@ -7324,7 +7266,7 @@ int blog_get_max_unfragment_pktlen(Blog_t *blog_p, uint16_t *rx_max_pktlen_p, ui
         if (dev_p == NULL)
             break;
 
-        adjust = blog_p->virt_dev_info[i].adjust;
+        adjust = 0;
         delta = blog_p->virt_dev_info[i].delta;
         dev_pktlen = dev_p->mtu - delta + adjust;
 

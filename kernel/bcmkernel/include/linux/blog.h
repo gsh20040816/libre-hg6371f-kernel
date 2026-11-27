@@ -327,63 +327,19 @@ typedef struct blogCtTime {
 #define BLOG_ESP_MODE_TUNNEL        0
 #define BLOG_ESP_MODE_TRANSPORT     1
 
-/* used to exchange info between fcache and drivers */
+/* used to exchange info between fcache and drivers (5.04L.04p1 28-byte ABI) */
 typedef struct {
     /* Rx Fields */
-    uint32_t h_proto;    /* protocol */
-    uint32_t key_match;  /* key */
-    uint8_t group_fwd_exception; /* Hw Accelerator mcast forwarding exception */
-    uint8_t esp_ivsize;
-    uint8_t esp_icvsize;
-    uint8_t esp_blksize;
-    union {
-        uint8_t esp_flags;
-        struct
-        {
-            uint8_t esp_inner_pkt:1;
-            uint8_t esp_over_udp:1;
-            uint8_t esp_mode:1;
-            uint8_t esp_rsv:5;
-        };
-    };
-    uint32_t esp_spi;
-    uint32_t fc_ctxt;
-    union {
-        uint16_t rx_flags;
-#define FCARG_HDRM_BITS    9
-#define FCARG_HDRM_MAX     ((1<<FCARG_HDRM_BITS)-1)
-        struct
-        {
-            uint16_t is_shared :1;
-            uint16_t is_skb :1;
-            uint16_t hdrm :FCARG_HDRM_BITS;
-            uint16_t rf_reserved :5;
-        };
-    };
-
-    union {
-        uint16_t rx_hwf_flags;
-        struct
-        {
-            uint16_t is_rx_wan :1;
-            uint16_t is_rx_ddos_q :1;
-            uint16_t is_hwf_lookup_done:1; /*hwf lookup in hwf*/
-            uint16_t is_rx_outer_ipv6 :1;
-            uint16_t is_rx_inner_ipv6 :1;
-            uint16_t is_hwf_data_valid :1;
-            uint16_t is_hwf_host_done :1; /*hwf process in host */
-            uint16_t hwf_rsvd :9;
-        };
-    };
-
-	void *rx_inner_tuple;
-	void *rx_outer_tuple;
-	uint8_t rx_inner_l4proto;
-	uint8_t rx_outer_l4proto;
+    uint32_t h_proto;            /* +0x00: protocol */
+    uint32_t key_match;          /* +0x04: key */
+    uint8_t group_fwd_exception; /* +0x08: Hw Accelerator mcast forwarding exception */
+    uint8_t esp_ivsize;          /* +0x09 */
+    uint8_t esp_icvsize;         /* +0x0a */
+    uint8_t esp_blksize;         /* +0x0b */
 
     /* Tx Fields (used by dev_xmit_args) */
     union {
-        uint8_t tx_flags;
+        uint8_t tx_flags;        /* +0x0c */
         struct
         {
             uint8_t reserved:1;
@@ -396,16 +352,19 @@ typedef struct {
             uint8_t egress_tc:1;
         };
     };
-    uint8_t  tx_l3_offset;
-    uint8_t  tx_l4_offset;
-    uint16_t local_rx_devid;
-    unsigned long dev_xmit;
-    void     *esptx_dst_p;
+    uint8_t  tx_l3_offset;       /* +0x0d */
+    uint8_t  tx_l4_offset;       /* +0x0e */
+    uint8_t  reserved_pad;       /* +0x0f */
+    void     *local_rx_dev_p;    /* +0x10: RX device for terminated traffic */
     union {
+        uint32_t      fc_ctxt;   /* +0x14 */
+        unsigned long dev_xmit;
+    };
+    union {
+        void    *esptx_dst_p;    /* +0x18 */
         void    *esprx_secPath_p;
         void    *esprx_xfrm_st;
     };
-    uint16_t dst_entry_id;
 } BlogFcArgs_t;
 
 typedef struct {
@@ -852,8 +811,7 @@ typedef enum {
     BLOG_DECL(blog_skip_reason_unknown_proto_esp6)
     BLOG_DECL(blog_skip_reason_esp4_crypto_algo)
     BLOG_DECL(blog_skip_reason_esp4_spu_disabled)
-    BLOG_DECL(blog_skip_reason_esp6_crypto_algo)
-    BLOG_DECL(blog_skip_reason_esp6_spu_disabled)
+    /* 5.04L.04p1 ABI: no esp6_crypto_algo / esp6_spu_disabled (keeps blog_ctx_t.config @ 0xcc) */
     BLOG_DECL(blog_skip_reason_spudd_check_failure)
     BLOG_DECL(blog_skip_reason_dpi)
     BLOG_DECL(blog_skip_reason_sgs)
@@ -1208,33 +1166,10 @@ typedef enum
                | v1<<BLOG_L2_KEYMAP_VLAN1 \
                | t<<BLOG_L2_KEYMAP_TOS)
 
-#define BLOG_SET_IPV4_PT_L3KEYMAP(b)     \
-    b->l3_keymap = (1<<BLOG_L3_KEYMAP_IPV4SA \
-               | 1<<BLOG_L3_KEYMAP_IPV4DA \
-               | 1<<BLOG_L3_KEYMAP_PROTO \
-               | 1<<BLOG_L3_KEYMAP_TOS)
-
-#define BLOG_SET_IPV4_L3KEYMAP(b)     \
-    b->l3_keymap = (1<<BLOG_L3_KEYMAP_IPV4SA \
-               | 1<<BLOG_L3_KEYMAP_IPV4DA \
-               | 1<<BLOG_L3_KEYMAP_PROTO \
-               | 1<<BLOG_L3_KEYMAP_SPORT \
-               | 1<<BLOG_L3_KEYMAP_DPORT \
-               | 1<<BLOG_L3_KEYMAP_TOS)
-
-#define BLOG_SET_IPV6_PT_L3KEYMAP(b)     \
-    b->l3_keymap = (1<<BLOG_L3_KEYMAP_IPV6SA \
-               | 1<<BLOG_L3_KEYMAP_IPV6DA \
-               | 1<<BLOG_L3_KEYMAP_PROTO \
-               | 1<<BLOG_L3_KEYMAP_TOS)
-
-#define BLOG_SET_IPV6_L3KEYMAP(b)     \
-    b->l3_keymap = (1<<BLOG_L3_KEYMAP_IPV6SA \
-               | 1<<BLOG_L3_KEYMAP_IPV6DA \
-               | 1<<BLOG_L3_KEYMAP_PROTO \
-               | 1<<BLOG_L3_KEYMAP_SPORT \
-               | 1<<BLOG_L3_KEYMAP_DPORT \
-               | 1<<BLOG_L3_KEYMAP_TOS)
+#define BLOG_SET_IPV4_PT_L3KEYMAP(b)     do { (void)(b); } while (0)
+#define BLOG_SET_IPV4_L3KEYMAP(b)        do { (void)(b); } while (0)
+#define BLOG_SET_IPV6_PT_L3KEYMAP(b)     do { (void)(b); } while (0)
+#define BLOG_SET_IPV6_L3KEYMAP(b)        do { (void)(b); } while (0)
 
 /*
  *------------------------------------------------------------------------------
@@ -2445,8 +2380,8 @@ typedef struct {
     uint8_t ref_cnt;    /* ref count to this virtual dev */
     uint8_t bridge_info_idx; /* index into bridge_base_stats_tbl[] */
     blog_virt_dev_flags_t flags;
-    int8_t  delta;      /* virtual dev delta */   
-    int8_t  adjust;     /* MTU adjust */   
+    int8_t  delta;      /* virtual dev delta */
+    /* 5.04L.04p1 ABI: no int8_t adjust (keeps sizeof==8, dev_p==+4, fdb_npe_p==0xbc) */
     void    *dev_p;     /* pointer to virtual dev */
 } blog_virt_dev_info_t;
 
@@ -2563,11 +2498,10 @@ struct blog_t {
     /* --- [ARM64]64 byte cacheline boundary --- */
 
     void                * fdb[2];       /* depricated, will be removed */
-    uint16_t            fdbid[2];       /* src and dst fdbid */
+    /* 5.04L.04p1 ABI: no fdbid[2], no l2_dirty_offset */
     uint32_t            ifidx[2];       /* fdb src and fdb dst bridge ifidx */
     int8_t              tx_dev_delta; /* octet delta of TX dev */
     int8_t              tx_dev_adjust; /* MTU adjust */
-    uint8_t             l2_dirty_offset;
     uint8_t             outer_vtag_num: 4; /* used for outer header */
     uint8_t             vtag_num: 4; /* used for tuple header */
     uint8_t             hdr_count: 4;
@@ -2695,28 +2629,14 @@ struct blog_t {
         )
         };
     };
+    /* 5.04L.04p1 ABI: no flags3, no dst_entry_id; dst_entry shares mark slot */
     union {
-        uint32_t        flags3;
-        struct {
-        BE_DECL(
-            uint32_t    unused4:        16;
-            uint32_t    xmit_args_mask: 16;
-        )
-        LE_DECL(
-            uint32_t    xmit_args_mask: 16;
-            uint32_t    unused4:        16;
-        )
-        };
+        uint32_t       mark;           /* NF mark value on tx */
+        void           *dst_entry;     /* used only for local in */
     };
-
-    uint32_t       mark;           /* NF mark value on tx */
     union {
         uint32_t            priority;       /* Tx  priority */
         uint32_t            flowid;         /* used only for local in */
-    };
-    struct {
-        uint16_t dst_entry_id;	/* skb dst_entry for local_in */
-        uint16_t reserved2;
     };
 
     void                * blogRule_p;   /* List of Blog Rules */
@@ -2780,7 +2700,7 @@ struct blog_t {
 
     void                *rx_dev_p;      /* RX physical network device */
     void                *tx_dev_p;      /* TX physical network device */
-    uint16_t            local_rx_devid; /* RX device id for terminated traffic */
+    void                *local_rx_dev_p; /* RX device for terminated traffic (5.04L.04p1 ABI) */
 
     /* This function dev_xmit_args takes precedence over dev_xmit. If this
        function pointer is set, fcache will call dev_xmit_args() */
@@ -2798,13 +2718,8 @@ struct blog_t {
     uint8_t            tx_l4_offset; /*offset to inner most L4 header*/
     uint8_t            tx_l3_offset; /*offset to inner most L3 header*/
     uint16_t            mcast_excl_udp_port;
-    /* max Rx packet length that is accelerated (does not include CRC) */
-    uint16_t            rx_max_pktlen;
-    int16_t             mtu_adj;    /* can be a -ve value */
+    /* 5.04L.04p1 ABI: tx_max_pktlen at 0x354, tuple_offset at 0x357, wlinfo at 0x35c */
     uint16_t            tx_max_pktlen;
-    uint16_t            rx_max_pktlen_old; /* using pkt mod */
-    uint16_t            rx_max_pktlen_new; /* using pkt length delta */
-    uint16_t            rx_max_pktlen_fcs;
     uint8_t             dpi_queue;
     uint8_t             tuple_offset; /* offset of flow tuple header */
     uint8_t             hw_pathstat_idx;    /* HWACC Pathstat index */
@@ -2838,6 +2753,8 @@ struct blog_t {
         };
         BlogVxlan_t     vxlan;
     };
+    /* 5.04L.04p1 ABI: esprx_tuple_p at 0x3f0, esprx at 0x3f8, shared_info_p at 0x470 */
+    uint32_t            _abi_pad_04p1[2];
     /* --- [ARM32]32 byte cacheline boundary (was 24 bytes ago)--- */
     union {
         BlogTuple_t         *esprx_tuple_p; /* ESP proto RX Tuple pointer */
@@ -2860,21 +2777,19 @@ struct blog_t {
     BlogTuple_t         rx_tuple[1];    /* RX L3+L4 IP Tuple log */
     BlogTuple_t         tx_tuple[1];    /* TX L3+L4 IP Tuple log */
     void                *br_dev_p;
-    atomic_t            ref_count;
-    
+    /* 5.04L.04p1 ABI: +0x45c is written by pktflow.ko:fc_receive (NOT ref_count) */
+    uint32_t            _abi_04p1_45c;
+    /* 5.04L.04p1 ABI: 4B at 0x460, client_type 0x464, client_id(u8) 0x465, group_bitmap_idx 0x466, group_type 0x468, group_dev_info_p 0x46c, shared_info_p 0x470, spdt_so_mark 0x474 */
     uint32_t            l2_keymap;
-    uint32_t            l3_keymap;
 
     uint8_t         client_type;
-    uint32_t        client_id;
+    uint8_t         client_id;
     int16_t         group_bitmap_idx; /* index into group bitmap pool */
     blog_group_type_t   group_type;
     group_dev_info_t   *group_dev_info_p; /* master group dev info */
     blog_shared_info_t *shared_info_p;
-    uint32_t        join_id;
 
     uint32_t        spdt_so_mark;
-    uint32_t        svtag; /* BRCM SVTag header */
 } ____cacheline_aligned;
 
 /*
@@ -2955,7 +2870,7 @@ extern Blog_t * blog_fnull(struct fkbuff  * fkb_p);
 /* increment refcount of ct's associated with blog */
 extern void blog_ct_get(Blog_t * blog_p);
 /* decrement refcount of ct's associated with blog */
-extern void blog_ct_put(Blog_t * blog_p, bool force);
+extern void blog_ct_put(Blog_t * blog_p);
 
 /* increment refcount for devices in virt_dev_p array */
 extern void blog_dev_hold(const Blog_t * blog_p);

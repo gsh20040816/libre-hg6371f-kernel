@@ -114,7 +114,7 @@ int bcmbca_wd_start(unsigned int timeout)
 	/* Disable IRQ based count as we are overriding everything here */
 	if( bcmbca_wdt->irq_enabled )
 	{
-		disable_irq(bcmbca_wdt->wdt_irq);
+		disable_irq_nosync(bcmbca_wdt->wdt_irq);
 		bcmbca_wdt->irq_enabled = 0;
 	}
 
@@ -486,7 +486,8 @@ static int bcm96xxx_wdt_remove(struct platform_device *pdev)
 
 static void bcm96xxx_wdt_shutdown(struct platform_device *pdev)
 {
-	bcm96xxx_wdt_stop(&bcm96xxx_wdt_wdd);
+	if (!nowayout)
+		bcm96xxx_wdt_stop(&bcm96xxx_wdt_wdd);
 }
 
 static const struct of_device_id bcm96xxx_wdt_of_match[] = {

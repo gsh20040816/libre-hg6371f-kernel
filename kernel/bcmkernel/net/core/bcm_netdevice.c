@@ -988,10 +988,7 @@ static int netdev_event(struct notifier_block *this, unsigned long event, void *
         bcm_init_blog_stats_flags(dev);
         bcm_netdev_update_mtu_setting(dev);
 #endif
-        if (devid_register_netdev(dev,bcm_netdev_ext_field_get_ptr(dev, devid)))
-        {
-            printk(KERN_ERR "Failed to create netdev devid mapping for %s netdevice\n",dev->name);
-        }
+        /* 5.04L.04p1 ABI: bcm_netdev_ext has no devid field */
         break;
 
     case NETDEV_UNREGISTER:
@@ -1006,10 +1003,7 @@ static int netdev_event(struct notifier_block *this, unsigned long event, void *
             if (next_dev != NULL)
                 dev_put(next_dev);
         }
-        if (devid_unregister_netdev(bcm_netdev_ext_field_get(dev,devid)))
-        {
-            printk(KERN_ERR "Failed to delete netdev devid mapping for %s netdevice\n",dev->name);
-        }
+        /* 5.04L.04p1 ABI: bcm_netdev_ext has no devid field */
         break;
 
     case NETDEV_POST_INIT:

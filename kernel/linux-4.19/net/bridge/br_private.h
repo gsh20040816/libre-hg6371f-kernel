@@ -190,7 +190,6 @@ struct net_bridge_fdb_entry {
 	unsigned long			used;
 #if defined(CONFIG_BCM_KF_BLOG) && defined(CONFIG_BLOG)
 	unsigned int			blog_fdb_key;
-	u16				fdbid;
 #endif
 
 	struct rcu_head			rcu;

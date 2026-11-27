@@ -1,0 +1,4 @@
+#define BCM_VERSION "5.04L.04p1"
+#define BCM_RELEASE_VERSION "5"
+#define BCM_BUILD_VERSION "04"
+#define BCM_EXTRA_VERSION "04"

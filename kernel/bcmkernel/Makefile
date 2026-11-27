@@ -39,7 +39,7 @@ obj-$(CONFIG_BRIDGE)				+= net/bridge/bcm_br_fdb.o \
 						   net/bridge/bcm_br_hooks_local_switching.o \
 						   net/bridge/bcm_br_hooks_maclimit.o \
 						   net/bridge/bcm_bridge.o
-obj-$(CONFIG_BLOG)		+= net/bridge/bcm_br_fdbid.o
+# 5.04L.04p1 ABI: no bcm_br_fdbid
 ifneq  ($(CONFIG_BCM_OVS),)
 obj-$(CONFIG_BRIDGE)				+= net/bridge/bcm_fdbsync.o
 endif
@@ -85,3 +85,5 @@ obj-$(CONFIG_BCM_MACSEC)			+= drivers/net/macsec.o
 obj-$(subst m,y,$(CONFIG_BCM_WLAN))	+= src/bcm_pci_quirks.o
 obj-$(CONFIG_BCM_TINY_KCORE)			+= tkcore.o
 tkcore-y					+= src/tiny_kcore.o
+
+obj-y += src/bcm_abi_check.o

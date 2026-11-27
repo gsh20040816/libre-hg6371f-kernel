@@ -57,6 +57,7 @@ extern phy_drv_t phy_drv_sgmii;
 extern phy_drv_t phy_drv_ext1;
 extern phy_drv_t phy_drv_ext2;
 extern phy_drv_t phy_drv_ext3;
+extern phy_drv_t phy_drv_fh_ext3;
 extern phy_drv_t phy_drv_mptwo;
 extern phy_drv_t phy_drv_shortfin;
 extern phy_drv_t phy_drv_shasta;
@@ -122,6 +123,7 @@ int phy_drivers_set(void)
 #endif
 #ifdef PHY_EXT3
     ret |= phy_driver_set(&phy_drv_ext3);
+    ret |= phy_driver_set(&phy_drv_fh_ext3);
 #endif
 #ifdef PHY_MPTWO
     ret |= phy_driver_set(&phy_drv_mptwo);
@@ -510,12 +512,7 @@ void phy_dev_link_change_notify(phy_dev_t *phy_dev)
 
     if (phy_dev->link != old_link)
     {
-        if (phy_dev->link)
-        {
-            phy_dev->link_flaps++;
-            phy_dev->link_flaps_per_min = (phy_dev->link_flaps_per_min + 1*60/(jiffies_to_msecs(jiffies - phy_dev->link_flaps_jiffies)/1000))/2;
-            phy_dev->link_flaps_jiffies = jiffies;
-        }
+        /* 5.04L.04p1 ABI: skip 04p3 link_flaps calculation (avoids div-by-zero <1s) */
 
         if (phy_dev->link_change_cb)
             phy_dev->link_change_cb(phy_dev->link_change_ctx);

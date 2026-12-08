@@ -1,6 +1,6 @@
 # Libre-HG6371F-Kernel
 
-烽火 **HG6371F**（Broadcom BCM68252C / BCM6855 平台，ARMv7 Cortex-A7）的自编开源 Linux `4.19.235` 内核源码仓库（**GPLv2**），与主仓库 **`libre-hg6371f-ap`**（Alpine Linux 3.21 + 100% 开源 `bcmopen` 用户态 + Go 运维面板）配套使用。
+烽火 **HG6371F**（Broadcom BCM68252C / BCM6855 平台，ARMv7 Cortex-A7）的自编开源 Linux `4.19.235` 内核源码仓库（**GPLv2**），与主仓库 **`libre-hg6371f-ap`**（Alpine Linux 3.22.8 + 100% 开源 `bcmopen` 用户态 + Go 运维面板）配套使用。
 
 > **⚠️ 重要声明**
 >
@@ -42,14 +42,28 @@
 
 ## 编译与打包
 
-需要 `arm-linux-gnueabi-gcc`（建议 GCC 9/10，与原厂 4.19 工具链兼容）及 `python3`、`bc`、`bison`、`flex`、`libssl-dev` 等标准 Linux 内核构建依赖：
+需要 `arm-linux-gnueabi-gcc`（建议 GCC 9/10，亦已兼容 GCC 11/15 binutils）及 `python3`、`bc`、`bison`、`flex`、`libssl-dev` 等标准 Linux 内核构建依赖：
+
+### 重要：先确认本机原厂 `bcm_bpm.ko` 的 `gbpm_bind` ABI（22 钩子 vs 24 钩子）
+
+不同批次的原厂 `bcm_bpm.ko` 存在两种 `gbpm_bind()` 钩子表布局：
+- **22 钩子（默认 `BPM_ABI=22`）**：如 2026-05 电信批次，不含 `bpm_sw_resv_rx_buf` / `bpm_sw_unresv_rx_buf`；
+- **24 钩子（`BPM_ABI=24`）**：如 2024-04 及部分 2026-09 批次，在 `get_max_dyn_bufs` 与 `is_buf_hw_recycle_capable` 之间多了 `bpm_sw_resv_rx_buf` / `bpm_sw_unresv_rx_buf`（若错用 22 钩子内核，开机收包时会在 `bpm_sw_unresv_rx_buf` 处 Panic）。
+
+可一行检测本机原厂 `rootfs` 提取出的 `bcm_bpm.ko`，或直接传 `BPM_KO=` 让 `build.sh` 自动识别：
 
 ```sh
-# 1. 编译 Image 并自动执行 663 符号 ABI 与特征字符串校验 -> out/kernel_open.gz
-./build.sh
+# 方式 A：传入原厂 bcm_bpm.ko，由 build.sh 自动识别 22/24 钩子并编译
+BPM_KO=/path/to/stock/lib/modules/4.19.235/extra/bcm_bpm.ko ./build.sh
 
-# 2. 使用主仓库 libre-hg6371f-ap 的 build-gzip-fit.py 将 out/kernel_open.gz
-#    与你本机备份的原厂 bootfs2.bin（逐字节保留原厂 U-Boot）重打包为 FIT 镜像：
+# 方式 B：手动检查后显式指定
+nm /path/to/bcm_bpm.ko | grep bpm_sw_unresv_rx_buf
+# 有输出 -> 24 钩子：
+BPM_ABI=24 ./build.sh
+# 无输出 -> 22 钩子（默认）：
+BPM_ABI=22 ./build.sh
+
+# 打包 FIT 镜像（使用主仓库 libre-hg6371f-ap 的 build-gzip-fit.py，逐字节保留原厂 U-Boot）：
 python3 ../libre-hg6371f-ap/firmware/build-gzip-fit.py \
   /path/to/your/backups/bootfs2.bin \
   out/kernel_open.gz \

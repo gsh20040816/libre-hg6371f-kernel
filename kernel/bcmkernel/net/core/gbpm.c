@@ -226,6 +226,19 @@ uint32_t gbpm_get_max_dyn_bufs_stub(void)
 	return 0;
 }
 
+#ifdef CONFIG_BCM_BPM_24HOOK
+int gbpm_resv_rx_buf_stub(uint32_t port, uint32_t chnl, uint32_t num_rx_buf,
+			  uint32_t bulk_alloc_cnt)
+{
+	return 0;
+}
+
+int gbpm_unresv_rx_buf_stub(uint32_t port, uint32_t chnl, uint32_t num_rx_buf)
+{
+	return 0;
+}
+#endif
+
 /* --- BPM HW Buffer Manager ---*/
 bool gbpm_is_buf_hw_recycle_capable_stub(void *buf_p)
 {

@@ -26,6 +26,36 @@ export CROSS_COMPILE="${CROSS_COMPILE:-arm-linux-gnueabi-}"
 export INSTALL_DIR="${INSTALL_DIR:-$ROOT_DIR/out/install}"
 
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 8)}"
+BPM_ABI="${BPM_ABI:-22}"
+if [ -n "${BPM_KO:-}" ]; then
+    if [ ! -f "$BPM_KO" ]; then
+        echo "ERROR: BPM_KO not found: $BPM_KO" >&2
+        exit 2
+    fi
+    if "${CROSS_COMPILE}nm" "$BPM_KO" 2>/dev/null | grep -q "bpm_sw_unresv_rx_buf"; then
+        BPM_ABI=24
+        echo "[AUTO] Detected 24-hook bcm_bpm.ko (has bpm_sw_unresv_rx_buf) -> BPM_ABI=24"
+    else
+        BPM_ABI=22
+        echo "[AUTO] Detected 22-hook bcm_bpm.ko (no bpm_sw_unresv_rx_buf) -> BPM_ABI=22"
+    fi
+fi
+
+EXTRA_KCFLAGS="${KCFLAGS:-}"
+case "$BPM_ABI" in
+    22)
+        echo "=== Building with BPM_ABI=22 (22-hook gbpm_bind, e.g. 2026-05 batch) ==="
+        ;;
+    24)
+        echo "=== Building with BPM_ABI=24 (24-hook gbpm_bind w/ resv_rx_buf/unresv_rx_buf, e.g. 2024-04 / 2026-09 batches) ==="
+        EXTRA_KCFLAGS="${EXTRA_KCFLAGS} -DCONFIG_BCM_BPM_24HOOK"
+        ;;
+    *)
+        echo "ERROR: Unsupported BPM_ABI=$BPM_ABI (expected 22 or 24)" >&2
+        exit 2
+        ;;
+esac
+
 mkdir -p "$ROOT_DIR/out" "$INSTALL_DIR/etc/fw"
 
 if [ ! -f "$KERNEL_DIR/.config" ]; then
@@ -35,12 +65,12 @@ fi
 cd "$KERNEL_DIR"
 grep -E "CONFIG_BCM_KF_ARM32_16K_STACK|CONFIG_BCM_KF_NBUFF|CONFIG_BCM_ENET=|CONFIG_BCM96855=|CONFIG_WATCHDOG_NOWAYOUT=" .config || true
 
-make -j"$JOBS" Image V=0
+make -j"$JOBS" Image V=0 KCFLAGS="$EXTRA_KCFLAGS"
 
 ls -lh vmlinux arch/arm/boot/Image
 
 python3 - "$ROOT_DIR" "$CROSS_COMPILE" << 'PY'
-import glob, os, subprocess, sys
+import glob, os, re, subprocess, sys
 
 root = sys.argv[1]
 cross = sys.argv[2]
@@ -108,7 +138,7 @@ dis = subprocess.check_output([
     f"--stop-address=0x{int(addr, 16) + int(sz, 16):x}",
     vmlinux,
 ], text=True)
-assert "#216\t; 0xd8" in dis and "#128\t; 0x80" in dis and "lsl #24" in dis, \
+assert re.search(r"#216\s+[@;]\s+0xd8", dis) and re.search(r"#128\s+[@;]\s+0x80", dis) and "lsl #24" in dis, \
     "UniMAC CMD bitmask is NOT little-endian!"
 assert "0x2b00" not in dis, "UniMAC CMD bitmask has big-endian 0x2b00!"
 print("[GATE OK] mac_hwapi_init_emac UniMAC CMD bitmask verified little-endian (0x008000d8)!")

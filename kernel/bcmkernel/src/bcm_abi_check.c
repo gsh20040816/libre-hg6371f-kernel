@@ -134,11 +134,25 @@ ABI_ASSERT_OFF(gbpm_t, alloc_mult_skb, 0x24);
 ABI_ASSERT_OFF(gbpm_t, recycle_skb, 0x34);
 ABI_ASSERT_OFF(gbpm_t, recycle_pNBuff, 0x38);
 ABI_ASSERT_OFF(gbpm_t, get_total_bufs, 0x40);
+#ifdef CONFIG_BCM_BPM_24HOOK
+ABI_ASSERT_OFF(gbpm_t, resv_rx_buf, 0x4c);
+ABI_ASSERT_OFF(gbpm_t, unresv_rx_buf, 0x50);
+ABI_ASSERT_OFF(gbpm_t, is_buf_hw_recycle_capable, 0x54);
+ABI_ASSERT_OFF(gbpm_t, recycle_hw_buf, 0x58);
+ABI_ASSERT_OFF(gbpm_t, register_hw_pool_api, 0x5c);
+ABI_ASSERT_OFF(gbpm_t, enet_status, 0x60);
+ABI_ASSERT_OFF(gbpm_t, debug, 0x64);
+ABI_ASSERT_OFF(gbpm_t, is_hw_buffer_mngr_registered, 0x68);
+ABI_ASSERT_OFF(gbpm_t, hw_buffer_mngr, 0x6c);
+#else
+ABI_ASSERT_OFF(gbpm_t, is_buf_hw_recycle_capable, 0x4c);
+ABI_ASSERT_OFF(gbpm_t, recycle_hw_buf, 0x50);
 ABI_ASSERT_OFF(gbpm_t, register_hw_pool_api, 0x54);
 ABI_ASSERT_OFF(gbpm_t, enet_status, 0x58);
 ABI_ASSERT_OFF(gbpm_t, debug, 0x5c);
 ABI_ASSERT_OFF(gbpm_t, is_hw_buffer_mngr_registered, 0x60);
 ABI_ASSERT_OFF(gbpm_t, hw_buffer_mngr, 0x64);
+#endif
 
 /* enum bcmFunId_t (verified from stock bcmLog_init, bcm_br_fdb, bcm_enet.ko, bcm_bp3drv.ko, wlshared.ko, wl.ko) */
 _Static_assert(BCM_FUN_ID_ENET_IS_WAN_PORT == 8, "bcmFunId ABI mismatch");

@@ -135,7 +135,19 @@ typedef void (*gbpm_add_ref_hook_t) (void *, int);
  */
 
 /* GBPM_DECL may be undef/define, for GBPM_BIND and GBPM_USER template usage */
-/* 5.04L.04p1 ABI: exact 22 hooks (0x00..0x54) matching stock bcm_bpm.ko & rdpa.ko */
+/* 5.04L.04p1 ABI:
+ *   - Default (22 hooks, 0x00..0x54): matches 2026-05 stock bcm_bpm.ko
+ *   - CONFIG_BCM_BPM_24HOOK (24 hooks, 0x00..0x5c): matches 2024-04 & 2026-09
+ *     stock bcm_bpm.ko which include bpm_sw_resv_rx_buf / bpm_sw_unresv_rx_buf
+ */
+#ifdef CONFIG_BCM_BPM_24HOOK
+#define GBPM_RESV_RX()			\
+   GBPM_DECL(resv_rx_buf)		\
+   GBPM_DECL(unresv_rx_buf)
+#else
+#define GBPM_RESV_RX()
+#endif
+
 #define GBPM_BIND()				\
    /* --- BPM BUF POOL --- */		\
    GBPM_DECL(alloc_mult_buf)		\
@@ -160,6 +172,8 @@ typedef void (*gbpm_add_ref_hook_t) (void *, int);
    GBPM_DECL(get_total_bufs)		\
    GBPM_DECL(get_avail_bufs)		\
    GBPM_DECL(get_max_dyn_bufs)		\
+   /* --- BPM Dynamic RX Reservation (24-hook ABI) --- */ \
+   GBPM_RESV_RX()			\
    /* --- BPM Runtime --- */		\
    GBPM_DECL(is_buf_hw_recycle_capable)	\
    GBPM_DECL(recycle_hw_buf)		\
@@ -219,6 +233,11 @@ typedef uint32_t (*gbpm_get_max_dyn_bufs_hook_t)(void);
 
 /* --- BPM Set Accessors --- */
 typedef void (*gbpm_upd_buf_lvl_hook_t)(int);
+
+#ifdef CONFIG_BCM_BPM_24HOOK
+typedef int (*gbpm_resv_rx_buf_hook_t)(uint32_t, uint32_t, uint32_t, uint32_t);
+typedef int (*gbpm_unresv_rx_buf_hook_t)(uint32_t, uint32_t, uint32_t);
+#endif
 
 /* --- BPM HW Buffer Manager ---*/
 typedef bool (*gbpm_is_buf_hw_recycle_capable_hook_t)(void *);

@@ -26,8 +26,18 @@ export CROSS_COMPILE="${CROSS_COMPILE:-arm-linux-gnueabi-}"
 export INSTALL_DIR="${INSTALL_DIR:-$ROOT_DIR/out/install}"
 
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 8)}"
+BPM_ABI_EXPLICIT="${BPM_ABI:-}"
 BPM_ABI="${BPM_ABI:-22}"
-if [ -n "${BPM_KO:-}" ]; then
+if [ -n "${STOCK_MODULES_DIR:-}" ]; then
+    if [ ! -d "$STOCK_MODULES_DIR" ]; then
+        echo "ERROR: STOCK_MODULES_DIR not found: $STOCK_MODULES_DIR" >&2
+        exit 2
+    fi
+    if [ -z "${BPM_KO:-}" ]; then
+        BPM_KO="$(find "$STOCK_MODULES_DIR" -name bcm_bpm.ko -print -quit 2>/dev/null || true)"
+    fi
+fi
+if [ -n "${BPM_KO:-}" ] && [ -z "$BPM_ABI_EXPLICIT" ]; then
     if [ ! -f "$BPM_KO" ]; then
         echo "ERROR: BPM_KO not found: $BPM_KO" >&2
         exit 2
@@ -154,6 +164,14 @@ for s in [b"4.19.235 SMP preempt mod_unload ARMv7 p2v8", b"W25N02KV", b"FH_EXT3"
     assert s in img, f"Missing string {s!r} in Image!"
     print(f"  [OK] found string {s!r}")
 PY
+
+if [ -n "${STOCK_MODULES_DIR:-}" ]; then
+    python3 "$ROOT_DIR/scripts/verify-stock-modules.py" \
+        "$STOCK_MODULES_DIR" \
+        "$KERNEL_DIR/vmlinux" \
+        "$CROSS_COMPILE" \
+        "$BPM_ABI"
+fi
 
 gzip -9 -c arch/arm/boot/Image > "$ROOT_DIR/out/kernel_open.gz"
 ls -lh "$ROOT_DIR/out/kernel_open.gz"

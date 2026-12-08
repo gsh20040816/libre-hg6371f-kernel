@@ -53,10 +53,14 @@
 可一行检测本机原厂 `rootfs` 提取出的 `bcm_bpm.ko`，或直接传 `BPM_KO=` 让 `build.sh` 自动识别：
 
 ```sh
-# 方式 A：传入原厂 bcm_bpm.ko，由 build.sh 自动识别 22/24 钩子并编译
+# 推荐：传入本机原厂 lib/modules/4.19.235 目录
+# 自动识别 22/24 钩子并叠加全量 30 个原厂 .ko 校验（vermagic + 动态全量符号 + gbpm_bind 逐槽位顺序 + gbpm_g 偏移）
+STOCK_MODULES_DIR=/path/to/stock/lib/modules/4.19.235 ./build.sh
+
+# 或仅传入单个 bcm_bpm.ko 自动识别 22/24 钩子：
 BPM_KO=/path/to/stock/lib/modules/4.19.235/extra/bcm_bpm.ko ./build.sh
 
-# 方式 B：手动检查后显式指定
+# 或手动检查后显式指定：
 nm /path/to/bcm_bpm.ko | grep bpm_sw_unresv_rx_buf
 # 有输出 -> 24 钩子：
 BPM_ABI=24 ./build.sh

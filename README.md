@@ -26,7 +26,7 @@
    - 对齐 OEM 导出符号类型（`fh_igsc_mcast_snooping_event` 为可写 `.bss` 函数指针，避免 `igs.ko` 写入 `.text` 触发 Oops）；
    - 新增 `kernel/bcmkernel/src/bcm_abi_check.c`（**135+ 条编译期 `_Static_assert`**）与 `unimac_drv_impl1.c` 小端宏护栏，并在 `build.sh` 中执行链接后自动门禁：校验 `663/663` 个 `.ko` 依赖符号的存在性与代码/数据节类别（`configs/ko_required_vmlinux_sym_types.txt`）、全部 24 个 `phy/*.o` 的 `-D_BYTE_ORDER_LITTLE_ENDIAN_` 标志，以及 `mac_hwapi_init_emac` 的小端 UniMAC CMD 位掩码（`0x008000d8`）。
 2. **板级硬件与外设补齐**：
-   - 补齐 `bcmdrivers/opensource/phy/phy_drv_fh_ext3.c`（RTL8221B 2.5G PHY 与 SGMII 级联防抖逻辑）；
+   - 补齐 `bcmdrivers/opensource/phy/phy_drv_fh_ext3.c`：同时支持两批 2.5G PHY 换料——**Realtek RTL8221B**（`0x001cc84x`，如 2025/2026 批次）与 **Motorcomm 裕太 YT8821**（`0x4f51ea19`，如 2024-03 出厂批次，感谢恩山 `@sudu` 实机适配与验证），支持惰性识别、开机打印 PHY 型号与 SGMII 级联防抖逻辑；
    - 以纯 C 源码 `mac_drv_unimac.c` / `unimac_drv_impl1.c` 替代上游预编译 `.o`，并在 `build.sh` 中显式导出 `BRCM_ENDIAN_FLAGS=-l` 确保 UniMAC 位域按小端序编译；
    - 补齐 SPI NAND `W25N02KV` ECC 状态支持（`drivers/mtd/nand/spi/broadcom.c`）、`spi-mem.c` `oops_in_progress` 原子分配修复与 UBUS 清理修复。
 3. **防变砖看门狗加固**：

@@ -44,6 +44,13 @@ ABI_ASSERT_OFF(struct sk_buff, head, 0x168);
 ABI_ASSERT_OFF(struct sk_buff, truesize, 0x16c);
 ABI_ASSERT_OFF(struct sk_buff, users, 0x170);
 
+/* struct fkbuff / FkBuff_t (used by PHEAD_TO_PFKBUFF and bcm_bpm/rdpa/wl) */
+ABI_ASSERT_SIZE(FkBuff_t, 64);
+ABI_ASSERT_OFF(FkBuff_t, data, 0x08);
+ABI_ASSERT_OFF(FkBuff_t, len_word, 0x0c);
+ABI_ASSERT_OFF(FkBuff_t, recycle_hook, 0x18);
+ABI_ASSERT_OFF(FkBuff_t, recycle_context, 0x1c);
+
 /* struct task_struct (verified from stock __rcu_read_lock, kthread_stop, capable) */
 ABI_ASSERT_OFF(struct task_struct, rcu_read_lock_nesting, 556);
 ABI_ASSERT_OFF(struct task_struct, vfork_done, 860);
